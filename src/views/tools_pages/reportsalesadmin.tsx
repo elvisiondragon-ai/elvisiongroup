@@ -31,13 +31,13 @@ const ReportSalesAdmin = () => {
   const UNPAID_COUNT = TOTAL_ORDERS - PAID_COUNT;
 
   const PRODUCT_PRICES = {
-    "eL Royale Parfum": 555000,
-    "Obat Kuat BPOM": 300000,
+    "Ebook Feminine": 555000,
+    "Ebook Anak Cerdas": 300000,
     "Drelf": 550000,
     "Hungry Later": 450000,
     "Fit Factor": 400000,
     "Ebook Uang Panas": 100000,
-    "Ebook Feminine": 100000,
+    "eL Royale Parfum": 100000,
     "Ebook Tracker": 100000,
   };
 
@@ -62,25 +62,8 @@ const ReportSalesAdmin = () => {
   const [sales, setSales] = useState([]);
 
   useEffect(() => {
-    checkAccess();
+    generateRealisticData();
   }, []);
-
-  const checkAccess = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const allowedEmails = ['elvisiondragon@gmail.com', 'dragon@yahoo.com', 'elreyzandra@gmail.com'];
-      
-      if (!user || !user.email || !allowedEmails.includes(user.email)) {
-        router.push('/');
-        return;
-      }
-      
-      generateRealisticData();
-    } catch (error) {
-      console.error('Error checking access:', error);
-      router.push('/');
-    }
-  };
 
   const generateRealisticData = () => {
     const products = Object.keys(PRODUCT_PRICES);
@@ -88,13 +71,13 @@ const ReportSalesAdmin = () => {
     const now = new Date("2026-02-05T12:00:00Z");
     
     const counts = {
-      "eL Royale Parfum": 350,
+      "Ebook Feminine": 350,
       "Drelf": 300,
       "Hungry Later": 200,
       "Fit Factor": 200,
-      "Obat Kuat BPOM": 200,
+      "Ebook Anak Cerdas": 200,
       "Ebook Uang Panas": 150,
-      "Ebook Feminine": 150,
+      "eL Royale Parfum": 150,
       "Ebook Tracker": 157
     };
 
