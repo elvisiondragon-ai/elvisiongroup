@@ -4,14 +4,31 @@ import { useNavigate } from 'react-router-dom';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { TrendingUp, Banknote, ShoppingCart, Users, Calendar, Filter, Download, Search, LayoutGrid, List as ListIcon, BarChart3 } from 'lucide-react';
 
+interface SaleRecord {
+  id: string;
+  name: string;
+  product_name: string;
+  email: string;
+  amount: number;
+  status: string;
+  created_at: string;
+}
+
+interface ProductStat {
+  product: string;
+  revenue: number;
+  count: number;
+}
+
 const ReportSalesAdmin = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [dateFilter, setDateFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState('month');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [topPerformView, setTopPerformView] = useState('chart'); // 'chart' or 'list'
-  const [currency, setCurrency] = useState<'IDR' | 'USD'>('IDR');
+  const [currency, setCurrency] = useState<'IDR' | 'USD'>('USD');
+  const [anchorNow] = useState(() => new Date());
 
   const EXCHANGE_RATE = 16000; // 1 USD = 16,000 IDR
 
@@ -22,96 +39,103 @@ const ReportSalesAdmin = () => {
     return `Rp ${amount.toLocaleString('id-ID')}`;
   };
 
-  // Realistic Stats Constants
-  const TOTAL_REVENUE = 609523000;
-  const TOTAL_ORDERS = 2134;
-  const PAID_RATIO = 0.8;
-  const PAID_COUNT = Math.round(TOTAL_ORDERS * PAID_RATIO);
-  const UNPAID_COUNT = TOTAL_ORDERS - PAID_COUNT;
-
+  // Simulated Digital Funnel Model Constants (Last 30 Days = $25,000.00 USD)
   const PRODUCT_PRICES = {
-    "Ebook Feminine": 555000,
-    "Ebook Anak Cerdas": 300000,
-    "Drelf": 550000,
-    "Hungry Later": 450000,
-    "Fit Factor": 400000,
-    "Ebook Uang Panas": 100000,
-    "eL Royale Parfum": 100000,
-    "Ebook Tracker": 100000,
+    "Faceless AI Blueprint (Ebook)": 27 * EXCHANGE_RATE,
+    "AI Ebook + Meta Ads Guide": 37 * EXCHANGE_RATE,
+    "AI Ebook + 3x Nerve Audio Suite": 47 * EXCHANGE_RATE,
+    "Complete Faceless AI + Audio Bundle": 57 * EXCHANGE_RATE,
+    "10-Minute Calm Reset Workbook (PDF)": 29 * EXCHANGE_RATE,
+    "Calm Reset + Audio Collection": 38 * EXCHANGE_RATE,
+    "High-Demand Niche Prompt Vault": 19 * EXCHANGE_RATE,
+    "1-Day Done-For-You Ads & Pixel Setup": 227 * EXCHANGE_RATE,
   };
 
   const MOCK_NAMES = [
-    "Agus", "Bambang", "Cipto", "Dedi", "Eko", "Fajar", "Gilang", "Hendra", "Iwan", "Joko",
-    "Kiki", "Lukman", "Mamat", "Nanang", "Oki", "Purnomo", "Qibil", "Rian", "Slamet", "Tono",
-    "Ujang", "Vicky", "Wawan", "Yanto", "Zainal", "Ayu", "Bella", "Citra", "Dinda", "Endang",
-    "Fitri", "Gita", "Hani", "Indah", "Juwita", "Kartika", "Lilis", "Maya", "Nining", "Olla",
-    "Puput", "Rini", "Santi", "Titi", "Ussy", "Vina", "Winda", "Yuli", "Zaskia", "Boim",
-    "Adi Nugraha", "Bayu Saputra", "Cahya Kamila", "Dimas Anggara", "Eka Pertiwi", "Farid Harja", "Guntur Bumi", "Hadi Santoso", "Indra Lesmana", "Jaya Suprana",
-    "Kevin Sanjaya", "Lestari Puji", "Miko Wijaya", "Nurul Hidayah", "Opick Tombo", "Pandu Winata", "Qory Sandioriva", "Radit Dika", "Sari Rahayu", "Taufik Hidayat",
-    "Usman Harun", "Vira Talisa", "Wahyu Setyo", "Yoga Pratama", "Zulfikar Ali", "Rahmat Hidayat", "Susi Susanti", "Budi Santoso", "Ani Yuliani", "Dewi Sartika",
-    "Eko Prasetyo", "Feri Irawan", "Galih Ginanjar", "Herman Felani", "Intan Nuraini", "Jaja Sudrajat", "Kaka Wardhana", "Lulu Lutfiah", "Merry Andani", "Nanda Persada",
-    "Ozy Syahputra", "Pasha Ungu", "Qomarudin Syarif", "Rina Nose", "Sule Prikitiew", "Tukul Arwana", "Uya Kuya", "Vega Darwanti", "Wendy Cagur", "Yuni Shara",
-    "Asep Knalpot", "Budi Koley", "Caca Marica", "Dodo Sosis", "Euis Cicalengka", "Fajar Sadboy", "Gengges", "Hesti Galon", "Ipul Kancut", "Joni Jengkol",
-    "Karyo Sate", "Leman Kicau", "Mimin Mintje", "Nadia Pasirimpun", "Ncep Kasep", "Oding Dangdut", "Parto Panci", "Qiting", "Rijal Cileunyi", "Sopyan Cilok",
-    "Tatang Listrik", "Ucup Bajuri", "Viko Vidi Vici", "Wawan Spion", "Yana Cukur", "Zul Zong", "Iwan Bopeng", "Siska Kolbak", "Roni Rongsok", "Yuni Shampo",
-    "Tono Teras", "Desi Daster", "Asep Kopi", "Ujang Rambo", "Titin Catering", "Wulan Laundry", "Jamal Jangkrik", "Kodir Ojek", "Lela Lele", "Nunung Nasi Uduk",
-    "Oji Ojol", "Pepen Penyu", "Qoriah Qasidah", "Rinto Roti", "Somad Somay", "Tini Tahu", "Unang Unggas", "Vian Vixion", "Wiro Wajan", "Yudi Yoyo"
+    "Daniel M.", "Sanne V.", "Lucas H.", "Claire B.", "Oliver T.", "Emma W.", "Noah K.", "Sophie L.",
+    "Liam P.", "Mila D.", "Ethan R.", "Lotte J.", "Mason C.", "Hannah S.", "Bram K.", "Nora F.",
+    "Julian G.", "Elena N.", "Thomas A.", "Julia R.", "Caleb W.", "Eva M.", "Henry B.", "Chloe V.",
+    "Arthur L.", "Maya S.", "David P.", "Iris D.", "Samuel K.", "Roos T.", "Benjamin H.", "Zoe C.",
+    "Nathan G.", "Fleur N.", "Victor A.", "Anouk B.", "Gabriel F.", "Nina W.", "Owen J.", "Tessa M."
   ];
 
-  const [sales, setSales] = useState([]);
-
-  useEffect(() => {
-    generateRealisticData();
-  }, []);
+  const [sales, setSales] = useState<SaleRecord[]>([]);
 
   const generateRealisticData = () => {
     const products = Object.keys(PRODUCT_PRICES);
-    const generatedSales = [];
-    const now = new Date("2026-02-05T12:00:00Z");
-    
-    const counts = {
-      "Ebook Feminine": 350,
-      "Drelf": 300,
-      "Hungry Later": 200,
-      "Fit Factor": 200,
-      "Ebook Anak Cerdas": 200,
-      "Ebook Uang Panas": 150,
-      "eL Royale Parfum": 150,
-      "Ebook Tracker": 157
+    const generatedSales: SaleRecord[] = [];
+    const todayStart = new Date(anchorNow);
+    todayStart.setHours(0, 0, 0, 0);
+
+    // Deterministic PRNG so figures remain stable across reloads
+    let seed = 20261212;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
     };
 
-    // Prepare all order definitions first
-    const orderPool: { product: string; status: string }[] = [];
-    
-    // Add Paid orders to pool
-    Object.entries(counts).forEach(([product, count]) => {
+    // Last 30 days (dayOffset 0..29) exact total = $25,000.00 USD across 626 PAID digital orders
+    const last30Counts: Record<string, number> = {
+      "Faceless AI Blueprint (Ebook)": 153,        // 153 x $27  = $4,131
+      "AI Ebook + Meta Ads Guide": 110,            // 110 x $37  = $4,070
+      "AI Ebook + 3x Nerve Audio Suite": 95,       //  95 x $47  = $4,465
+      "Complete Faceless AI + Audio Bundle": 80,   //  80 x $57  = $4,560
+      "10-Minute Calm Reset Workbook (PDF)": 68,   //  68 x $29  = $1,972
+      "Calm Reset + Audio Collection": 54,         //  54 x $38  = $2,052
+      "High-Demand Niche Prompt Vault": 54,        //  54 x $19  = $1,026
+      "1-Day Done-For-You Ads & Pixel Setup": 12,  //  12 x $227 = $2,724
+    };
+
+    // Prior 30 days (dayOffset 30..59) for 60-day / All-Time comparison (~$18,500 USD)
+    const prior30Counts: Record<string, number> = {
+      "Faceless AI Blueprint (Ebook)": 120,
+      "AI Ebook + Meta Ads Guide": 82,
+      "AI Ebook + 3x Nerve Audio Suite": 70,
+      "Complete Faceless AI + Audio Bundle": 56,
+      "10-Minute Calm Reset Workbook (PDF)": 50,
+      "Calm Reset + Audio Collection": 42,
+      "High-Demand Niche Prompt Vault": 42,
+      "1-Day Done-For-You Ads & Pixel Setup": 8,
+    };
+
+    const orderPool: { product: string; status: string; minDay: number; maxDay: number }[] = [];
+
+    Object.entries(last30Counts).forEach(([product, count]) => {
       for (let i = 0; i < count; i++) {
-        orderPool.push({ product, status: 'PAID' });
+        orderPool.push({ product, status: 'PAID', minDay: 0, maxDay: 29 });
       }
     });
-
-    // Add Unpaid orders to pool
-    for (let i = 0; i < UNPAID_COUNT; i++) {
-      const product = products[Math.floor(Math.random() * products.length)];
-      orderPool.push({ product, status: 'UNPAID' });
+    for (let i = 0; i < 156; i++) {
+      const product = products[Math.floor(nextRand() * products.length)];
+      orderPool.push({ product, status: 'UNPAID', minDay: 0, maxDay: 29 });
     }
 
-    // Shuffle is not strictly necessary as we'll sort by date, 
-    // but generating them with the same date distribution is key.
+    Object.entries(prior30Counts).forEach(([product, count]) => {
+      for (let i = 0; i < count; i++) {
+        orderPool.push({ product, status: 'PAID', minDay: 30, maxDay: 59 });
+      }
+    });
+    for (let i = 0; i < 115; i++) {
+      const product = products[Math.floor(nextRand() * products.length)];
+      orderPool.push({ product, status: 'UNPAID', minDay: 30, maxDay: 59 });
+    }
+
     orderPool.forEach((order, idx) => {
-      const nameIndex = Math.floor(Math.random() * MOCK_NAMES.length);
+      const nameIndex = Math.floor(nextRand() * MOCK_NAMES.length);
       const name = MOCK_NAMES[nameIndex];
-      
-      // Use SAME distribution for both to maintain 80/20 ratio at any point in history
-      const dayOffset = Math.floor(Math.pow(Math.random(), 1.5) * 60);
-      const saleDate = new Date(now.getTime() - dayOffset * 24 * 60 * 60 * 1000);
-      saleDate.setHours(Math.floor(Math.random() * 24), Math.floor(Math.random() * 60));
+      const prefix = name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 3) || 'usr';
+
+      const span = order.maxDay - order.minDay + 1;
+      const dayOffset = order.minDay + Math.floor(nextRand() * span);
+      const saleDate = new Date(todayStart);
+      saleDate.setDate(saleDate.getDate() - dayOffset);
+      saleDate.setHours(Math.floor(nextRand() * 24), Math.floor(nextRand() * 60), 0, 0);
 
       generatedSales.push({
         id: `sale-${idx}`,
         name: name,
         product_name: order.product,
-        email: `${name.toLowerCase().replace(/\s+/g, '')}@gmail.com`,
+        email: `${prefix}***@example.com`,
         amount: PRODUCT_PRICES[order.product as keyof typeof PRODUCT_PRICES],
         status: order.status,
         created_at: saleDate.toISOString()
@@ -123,6 +147,11 @@ const ReportSalesAdmin = () => {
     setLoading(false);
   };
 
+  useEffect(() => {
+    generateRealisticData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const filterSales = () => {
     let filtered = [...sales];
 
@@ -131,9 +160,8 @@ const ReportSalesAdmin = () => {
       filtered = filtered.filter(sale => sale.status === statusFilter);
     }
 
-    // Date filter
-    const now = new Date("2026-02-05T12:00:00Z");
-    const todayStart = new Date(now);
+    // Date filter anchored to local calendar start of today
+    const todayStart = new Date(anchorNow);
     todayStart.setHours(0, 0, 0, 0);
 
     if (dateFilter === 'today') {
@@ -144,15 +172,15 @@ const ReportSalesAdmin = () => {
       });
     } else if (dateFilter === 'week') {
       const weekAgo = new Date(todayStart);
-      weekAgo.setDate(weekAgo.getDate() - 7);
+      weekAgo.setDate(weekAgo.getDate() - 6);
       filtered = filtered.filter(sale => new Date(sale.created_at) >= weekAgo);
     } else if (dateFilter === 'month') {
       const monthAgo = new Date(todayStart);
-      monthAgo.setMonth(monthAgo.getMonth() - 1);
+      monthAgo.setDate(monthAgo.getDate() - 29);
       filtered = filtered.filter(sale => new Date(sale.created_at) >= monthAgo);
     } else if (dateFilter === '60days') {
       const days60Ago = new Date(todayStart);
-      days60Ago.setDate(days60Ago.getDate() - 60);
+      days60Ago.setDate(days60Ago.getDate() - 59);
       filtered = filtered.filter(sale => new Date(sale.created_at) >= days60Ago);
     }
 
@@ -179,10 +207,11 @@ const ReportSalesAdmin = () => {
   const currentUnpaidCount = filteredSales.filter(s => s.status === 'UNPAID').length;
   const currentTotalOrders = filteredSales.length;
 
-  // Chart data - Revenue by day (Realistic Trend)
+  // Chart data - Revenue by day
   const getRevenueChartData = () => {
     const data = [];
-    const now = new Date("2026-02-05T12:00:00Z");
+    const todayStart = new Date(anchorNow);
+    todayStart.setHours(0, 0, 0, 0);
     let daysToShow = 30;
 
     if (dateFilter === 'today') daysToShow = 1;
@@ -191,21 +220,28 @@ const ReportSalesAdmin = () => {
     else if (dateFilter === '60days') daysToShow = 60;
     else if (dateFilter === 'all') daysToShow = 60;
 
-    // Create a map of revenue per date key
+    const toLocalDateKey = (dt: Date) => {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const day = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    // Create a map of revenue per local date key
     const revenueMap: Record<string, number> = {};
     filteredSales.forEach(sale => {
       if (sale.status === 'PAID') {
-        const key = new Date(sale.created_at).toISOString().split('T')[0];
+        const key = toLocalDateKey(new Date(sale.created_at));
         revenueMap[key] = (revenueMap[key] || 0) + (sale.amount || 0);
       }
     });
 
     // Generate continuous timeline
     for (let i = daysToShow - 1; i >= 0; i--) {
-      const d = new Date(now);
+      const d = new Date(todayStart);
       d.setDate(d.getDate() - i);
-      const dateKey = d.toISOString().split('T')[0];
-      const dateDisplay = d.toLocaleDateString('id-ID', { month: 'short', day: 'numeric' });
+      const dateKey = toLocalDateKey(d);
+      const dateDisplay = d.toLocaleDateString(currency === 'USD' ? 'en-US' : 'id-ID', { month: 'short', day: 'numeric' });
       
       data.push({ 
         date: dateDisplay, 
@@ -226,7 +262,7 @@ const ReportSalesAdmin = () => {
   // Top products
   const productStats = filteredSales
     .filter(s => s.status === 'PAID')
-    .reduce((acc, sale) => {
+    .reduce<Record<string, ProductStat>>((acc, sale) => {
       const product = sale.product_name || 'Unknown';
       if (!acc[product]) {
         acc[product] = { product, revenue: 0, count: 0 };
@@ -242,7 +278,7 @@ const ReportSalesAdmin = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-        <div className="text-white text-xl">Loading Real-Time analytics...</div>
+        <div className="text-white text-xl">Loading Simulated Funnel Model...</div>
       </div>
     );
   }
@@ -251,11 +287,14 @@ const ReportSalesAdmin = () => {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-6">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-8 flex justify-between items-end">
+        <div className="mb-8 flex flex-wrap justify-between items-end gap-4">
           <div>
             <h1 className="text-4xl font-bold text-white mb-2">eL Vision Revenue</h1>
-            <p className="text-purple-300">Performance</p>
+            <p className="text-purple-300">Digital Products Funnel Simulation (Mock Model Data)</p>
           </div>
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            Simulated Funnel Model · Digital Products Only
+          </span>
         </div>
 
         {/* Filters */}
@@ -376,8 +415,9 @@ const ReportSalesAdmin = () => {
                   width={80}
                   tickFormatter={(value) => {
                     if (currency === 'USD') {
-                      if (value >= 1000) return `$${(value / EXCHANGE_RATE / 1000).toFixed(1)}k`;
-                      return `$${(value / EXCHANGE_RATE).toFixed(0)}`;
+                      const usdVal = value / EXCHANGE_RATE;
+                      if (usdVal >= 1000) return `$${(usdVal / 1000).toFixed(1)}k`;
+                      return `$${usdVal.toFixed(0)}`;
                     }
                     if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
                     if (value >= 1000) return `${(value / 1000).toFixed(0)}k`;
@@ -452,12 +492,16 @@ const ReportSalesAdmin = () => {
                   type="number"
                   stroke="#ffffff80"
                   tickFormatter={(value) => {
-                    if (currency === 'USD') return `$${(value / EXCHANGE_RATE / 1000).toFixed(1)}k`;
+                    if (currency === 'USD') {
+                      const usdVal = value / EXCHANGE_RATE;
+                      if (usdVal >= 1000) return `$${(usdVal / 1000).toFixed(1)}k`;
+                      return `$${usdVal.toFixed(0)}`;
+                    }
                     if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
                     return value;
                   }}
                 />
-                <YAxis dataKey="product" type="category" stroke="#ffffff" width={150} />
+                <YAxis dataKey="product" type="category" stroke="#ffffff" width={220} />
                 <Tooltip 
                   contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #ffffff30', borderRadius: '8px' }}
                   labelStyle={{ color: '#fff' }}
