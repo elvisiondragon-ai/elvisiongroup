@@ -132,6 +132,35 @@ const PRODUCT_TEMPLATES: Record<string, any> = {
     ],
     lang: "id"
   },
+  // --- DUTCH EBOOK (De 10-Minuten Rust Reset) ---
+  'dutchebook': {
+    subject: "Directe toegang: De 10-Minuten Rust Reset (PDF-Werkboek)",
+    downloadLink: "https://drive.google.com/drive/folders/13AgH5AMAILUbZsYc_TEs7P0iZe6ZTb6R?usp=sharing",
+    color: "#6B8E78",
+    accentColor: "#FAF8F5",
+    title: "Toegang geopend: De 10-Minuten Rust Reset",
+    description: "Bedankt voor je aankoop! Hieronder vind je directe toegang tot het PDF-werkboek.",
+    instructions: [
+      "Klik op de knop hieronder om het PDF-werkboek te openen of op te slaan.",
+      "Geschikt voor telefoon, tablet en A4-print."
+    ],
+    btnText: "DOWNLOAD PDF-WERKBOEK",
+    lang: "nl"
+  },
+  'dutchebook_audio': {
+    subject: "Directe toegang: De 10-Minuten Rust Reset (PDF + 3 Audio-gidsen)",
+    downloadLink: "https://drive.google.com/drive/folders/13AgH5AMAILUbZsYc_TEs7P0iZe6ZTb6R?usp=sharing",
+    color: "#6B8E78",
+    accentColor: "#FAF8F5",
+    title: "Toegang geopend: PDF-Werkboek + Audio",
+    description: "Bedankt voor je aankoop! Hieronder vind je directe toegang tot het PDF-werkboek en de 3 Nederlandstalige audio-ontspanningsgidsen.",
+    instructions: [
+      "Klik op de knop hieronder om je werkboek en audiobestanden te openen.",
+      "Sla de bestanden op je telefoon of tablet op voor offline gebruik."
+    ],
+    btnText: "OPEN PDF + AUDIO PAKKET",
+    lang: "nl"
+  },
   // --- DARK FEMININE EN ---
   'universal_darkfeminine_en': {
     subject: "Download Access: Dark Feminine Package (PDF)",
@@ -393,6 +422,36 @@ const PRODUCT_TEMPLATES: Record<string, any> = {
     ],
     btnText: "HUBUNGI ADMIN RO33",
     lang: "id"
+  },
+  'introvert_pdf_only': {
+    subject: "Access Granted: Introvert Wealth — The Quiet Blueprint (PDF + 5 Bonuses)",
+    downloadLink: "https://drive.google.com/drive/folders/1Uf2MRAdtJzZq-RFqx5L5rvdYcIMqFv9s?usp=share_link",
+    color: "#D4AF37",
+    accentColor: "#08080A",
+    title: "Your Quiet Blueprint Is Ready",
+    description: "Thank you for your order. Below is your instant Google Drive access folder containing Introvert Wealth: The Quiet Blueprint (40 Pages) plus all 5 Free Bonus PDFs.",
+    instructions: [
+      "Open the Google Drive folder using the button below.",
+      "Start with Introvert-Wealth-The-Quiet-Blueprint.pdf before opening the 5 bonus files.",
+      "Need help? Our 24-hour customer support is ready via support@elvisiongroup.com."
+    ],
+    btnText: "OPEN PDF FOLDER NOW",
+    lang: "en"
+  },
+  'introvert_all_in_one': {
+    subject: "All-In-One Access: Introvert Wealth (PDFs + Nervous System Audios)",
+    downloadLink: "https://drive.google.com/drive/folders/1NGN6H6X1I7YRq7xblAh89Bzu3BIgAK0N?usp=share_link",
+    color: "#D4AF37",
+    accentColor: "#08080A",
+    title: "All-In-One Access Granted — Introvert Wealth",
+    description: "Thank you for your order. Below is your complete All-In-One Google Drive access folder containing all PDFs, the 3 Nervous System Reset Audios (Morning, Afternoon & Night), and bonus resources.",
+    instructions: [
+      "Open the All-In-One Google Drive folder using the button below.",
+      "Listen to the 10-minute Morning, Afternoon, or Night audio with earphones to reset your nervous system before working.",
+      "If you ordered the $250 Done-For-You Setup or $2,000/mo Private Circle, our concierge will reach out via WhatsApp/email (24h support)."
+    ],
+    btnText: "OPEN ALL-IN-ONE FOLDER",
+    lang: "en"
   }
 };
 
@@ -467,6 +526,9 @@ function getProductKey(productName: string): string {
   if (lower.includes('usa_ebookfeminine')) return 'usa_ebookfeminine';
   if (lower.includes('usa_3000')) return 'usa_3000';
 
+  if (lower.includes('dutchebook_audio') || (lower.includes('dutchebook') && lower.includes('audio'))) return 'dutchebook_audio';
+  if (lower.includes('dutchebook') || lower.includes('rust reset')) return 'dutchebook';
+
   // --- Dark Feminine EN & PH (check BEFORE generic 'feminine') ---
   if (lower.includes('universal_darkfeminine_en_audio') || lower.includes('dark feminine en audio') || lower.includes('darkfeminine en audio')) return 'universal_darkfeminine_en_audio';
   if (lower.includes('universal_darkfeminine_en') || lower.includes('dark feminine en')) return 'universal_darkfeminine_en';
@@ -490,6 +552,12 @@ function getProductKey(productName: string): string {
   if (lower.includes('saham_ultimate') || lower.includes('saham ultimate')) return 'universal_saham_ultimate';
   if (lower.includes('womenconsult') || lower.includes('women ai consultant') || lower.includes('women consultant')) return 'womenconsult';
   if (lower.includes('ro33 sesi') || lower.includes('ro33_sesi') || lower.includes('ro33 personal')) return 'ro33_sesi';
+  if (lower.includes('introvert') || lower.includes('quiet blueprint') || lower.includes('nerve-audio') || lower.includes('setup-dfy') || lower.includes('private-circle')) {
+    if (lower.includes('nerve-audio') || lower.includes('3-audio') || lower.includes('audio') || lower.includes('setup-dfy') || lower.includes('done-for-you') || lower.includes('private-circle') || lower.includes('private circle')) {
+      return 'introvert_all_in_one';
+    }
+    return 'introvert_pdf_only';
+  }
 
   return 'ebook_elvision';
 }
@@ -631,7 +699,10 @@ const handler = async (req: Request) => {
 
     let displayAmount = '';
     // Force USD display for USA products regardless of incoming currency string
-    if (productKey.startsWith('usa_')) {
+    if (productKey.startsWith('dutchebook')) {
+      const eurVal = Number(amount) >= 1000 ? Number(amount) / 17000 : Number(amount);
+      displayAmount = `€${eurVal.toFixed(2)} EUR`;
+    } else if (productKey.startsWith('usa_')) {
       displayAmount = `$${Number(amount).toFixed(2)} USD`;
     } else if (currency === 'USD') {
       displayAmount = `$${Number(amount).toFixed(2)} USD`;
@@ -656,15 +727,17 @@ const handler = async (req: Request) => {
     const accentColor = template.accentColor || '#ffffff';
 
     const htmlLang = template.lang || 'id';
-    const greeting = htmlLang === 'en' ? 'Hello' : 'Halo';
-    const instructionLabel = htmlLang === 'en' ? 'Instructions:' : 'Instruksi:';
-    const productLabel = htmlLang === 'en' ? 'Product:' : 'Produk:';
-    const referenceLabel = htmlLang === 'en' ? 'Reference:' : 'Referensi:';
-    const totalLabel = htmlLang === 'en' ? 'Total:' : 'Total:';
-    const helpText = htmlLang === 'en'
-      ? 'Need help? Reply to this email or contact us via WhatsApp.'
-      : 'Butuh bantuan? Balas email ini atau hubungi kami via WhatsApp.';
-    const btnText = template.btnText || (htmlLang === 'en' ? 'DOWNLOAD NOW' : 'DOWNLOAD SEKARANG');
+    const greeting = htmlLang === 'nl' ? 'Hallo' : htmlLang === 'en' ? 'Hello' : 'Halo';
+    const instructionLabel = htmlLang === 'nl' ? 'Instructies:' : htmlLang === 'en' ? 'Instructions:' : 'Instruksi:';
+    const productLabel = htmlLang === 'nl' ? 'Product:' : htmlLang === 'en' ? 'Product:' : 'Produk:';
+    const referenceLabel = htmlLang === 'nl' ? 'Referentie:' : htmlLang === 'en' ? 'Reference:' : 'Referensi:';
+    const totalLabel = htmlLang === 'nl' ? 'Totaal:' : htmlLang === 'en' ? 'Total:' : 'Total:';
+    const helpText = htmlLang === 'nl'
+      ? 'Hulp nodig? Beantwoord deze e-mail of neem contact met ons op via WhatsApp.'
+      : htmlLang === 'en'
+        ? 'Need help? Reply to this email or contact us via WhatsApp.'
+        : 'Butuh bantuan? Balas email ini atau hubungi kami via WhatsApp.';
+    const btnText = template.btnText || (htmlLang === 'nl' ? 'DOWNLOAD NU' : htmlLang === 'en' ? 'DOWNLOAD NOW' : 'DOWNLOAD SEKARANG');
 
     // //YOU DEV DONT ACT SMARTASS, this has rule standar no fancy email will be error Must light theme must with unsubscribe, no emote in subject (emote only in content)
     const htmlContent = `<!DOCTYPE html>
@@ -749,6 +822,7 @@ const handler = async (req: Request) => {
     const waProductKeys = ['raja_ranjang', 'ebook_feminine', 'ebook_feminine_lovemagnet', 'ebook_feminine_ultimate', 'universal_Id_parenting_paid',
       'universal_darkfeminine_en', 'universal_darkfeminine_en_audio',
       'universal_darkfeminine_ph', 'universal_darkfeminine_ph_audio',
+      'dutchebook', 'dutchebook_audio',
       'universal_saham_ultimate', 'ro33_sesi', 'ebook_diet', 'ebook_health20', 'ebook_percayadiri', 'ebook_elvision'];
 
     let waStatus = "Skipped";
@@ -757,24 +831,34 @@ const handler = async (req: Request) => {
     }
 
     if (waProductKeys.includes(productKey)) {
+      const rawDigits = (userPhone || '').replace(/\D/g, '');
+      const hasValidPhone = rawDigits.length >= 8 && rawDigits !== '0000000000';
 
-      if (userPhone) {
+      if (hasValidPhone) {
         try {
-          let cleanPhone = userPhone.replace(/\D/g, '');
-          if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
-          else if (cleanPhone.startsWith('8')) cleanPhone = '62' + cleanPhone;
+          const isDutch = productKey.startsWith('dutchebook');
+          let cleanPhone = rawDigits;
+          if (isDutch) {
+            if (cleanPhone.startsWith('06')) cleanPhone = '31' + cleanPhone.slice(1);
+            else if (cleanPhone.startsWith('04')) cleanPhone = '32' + cleanPhone.slice(1);
+          } else {
+            if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
+            else if (cleanPhone.startsWith('8')) cleanPhone = '62' + cleanPhone;
+          }
 
           const isDarkFeminine = productKey.startsWith('ebook_feminine') || productKey.startsWith('universal_darkfeminine');
           const isParenting = productKey === 'universal_Id_parenting_paid';
           const isEnglish = productKey.includes('_en');
           const isFilipino = productKey.includes('_ph');
 
-          const productNameDisplay = isParenting ? "Co-Parenting Tracker" : productKey === 'ebook_feminine_ultimate' ? "Ultimate Cleopatra Magnet - Dark Feminine" : productKey === 'ebook_feminine_lovemagnet' ? "Cleopatra Magnet - Dark Feminine + Love Magnet" : productKey === 'universal_darkfeminine_en_audio' ? "Dark Feminine (PDF + Audio) EN" : productKey === 'universal_darkfeminine_en' ? "Dark Feminine (PDF) EN" : productKey === 'universal_darkfeminine_ph_audio' ? "Dark Feminine (PDF + Audio) PH" : productKey === 'universal_darkfeminine_ph' ? "Dark Feminine (PDF) PH" : isDarkFeminine ? "Cleopatra Magnet - Dark Feminine" : "Universal Raja Ranjang";
-          const adminName = isDarkFeminine ? "Admin Cleopatra Magnet - Dark Feminine" : (isEnglish || isFilipino) ? "Admin eL Vision" : "Renata dari Admin eL Vision Group";
+          const productNameDisplay = isDutch ? (productKey === 'dutchebook_audio' ? "De 10-Minuten Rust Reset (PDF + 3 Audio-gidsen)" : "De 10-Minuten Rust Reset (PDF-Werkboek)") : isParenting ? "Co-Parenting Tracker" : productKey === 'ebook_feminine_ultimate' ? "Ultimate Cleopatra Magnet - Dark Feminine" : productKey === 'ebook_feminine_lovemagnet' ? "Cleopatra Magnet - Dark Feminine + Love Magnet" : productKey === 'universal_darkfeminine_en_audio' ? "Dark Feminine (PDF + Audio) EN" : productKey === 'universal_darkfeminine_en' ? "Dark Feminine (PDF) EN" : productKey === 'universal_darkfeminine_ph_audio' ? "Dark Feminine (PDF + Audio) PH" : productKey === 'universal_darkfeminine_ph' ? "Dark Feminine (PDF) PH" : isDarkFeminine ? "Cleopatra Magnet - Dark Feminine" : "Universal Raja Ranjang";
+          const adminName = isDarkFeminine ? "Admin Cleopatra Magnet - Dark Feminine" : (isEnglish || isFilipino || isDutch) ? "Admin eL Vision" : "Renata dari Admin eL Vision Group";
 
           let waMessage: string;
           // ... (waMessage logic remains the same)
-          if (productKey === 'ebook_feminine_ultimate') {
+          if (isDutch) {
+            waMessage = `Hallo ${userName}! 👋\nBedankt voor je aankoop van *${productNameDisplay}* (${displayAmount}).\n\nHier is je directe downloadlink:\n👉 ${template.downloadLink}\n\nWe hebben het werkboek ook naar je e-mailadres (*${recipientEmail}*) gestuurd. Sla het bestand gerust op voor offline gebruik.\n\nWarme groet,\neL Vision Group`;
+          } else if (productKey === 'ebook_feminine_ultimate') {
             waMessage = `Halo kak ${userName}! 👋\nSaya ${adminName}.\n\nTerima kasih atas kepercayaan kakak untuk paket *${productNameDisplay}* senilai ${displayAmount}.\n\nBerikut adalah link download semua materi Ultimate kakak:\n👉 ${template.downloadLink}\n\nDi dalam folder tersedia:\n📖 *Ebook Dark Feminine* — baca dari awal sampai akhir\n🎧 *Audio Love Magnet* — dengarkan setiap malam sebelum tidur (wajib pakai earphone)\n📝 *Workbook 30 Hari* — isi dan kerjakan setiap hari untuk hasil maksimal\n📚 *Bundle Bonus Ebook* — termasuk Ebook Cleopatra Secret\n\nEbook juga sudah kami kirim ke email *${recipientEmail}*. Silahkan cek Inbox/Important Anda.\n\nJika kakak ada pertanyaan atau butuh panduan, langsung balas pesan ini — admin siap membantu.\n\nSalam hangat,\nAdmin Cleopatra Magnet - Dark Feminine`;
           } else if (isEnglish) {
             waMessage = `Hi ${userName}! 👋\nI am ${adminName}.\n\nThank you for purchasing *${productNameDisplay}*.\n\nYour payment of ${displayAmount} has been received.\n\nHere is your exclusive download link:\n👉 ${template.downloadLink}\n\nPlease download and save it! Feel free to reply if you have any questions.\n\nWarm regards,\neL Vision Group`;

@@ -113,8 +113,10 @@ serve(async (req: Request) => {
     return new Response(JSON.stringify({ success: true, results }), { status: 200, headers: corsHeaders });
   }
 
+  let isPaypalCapture = false;
   // --- 2. PAYPAL CAPTURE HANDLER ---
   if (body.action === 'CAPTURE_PAYPAL' && body.orderId) {
+    isPaypalCapture = true;
     console.log(`🔵 PayPal Capture Triggered: ${body.orderId}`);
     const clientId = Deno.env.get('PAYPAL_CLIENT_ID');
     const clientSecret = Deno.env.get('PAYPAL_CLIENT_SECRET');
@@ -148,6 +150,24 @@ serve(async (req: Request) => {
   }
 
   // --- 3. TRIPAY / CONSOLIDATED HANDLER ---
+  if (!isPaypalCapture) {
+    const tripaySig = req.headers.get('X-Callback-Signature') || req.headers.get('x-callback-signature');
+    const authHeader = req.headers.get('Authorization') || req.headers.get('authorization');
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+
+    if (tripaySig) {
+      const hmac = new HmacSha256(TRIPAY_PRIVATE_KEY);
+      hmac.update(rawBody);
+      if (hmac.toString() !== tripaySig) {
+        console.error('❌ Invalid Tripay Signature');
+        return logAndRespond('Invalid Tripay Signature', 401, { success: false }, true);
+      }
+    } else if (!supabaseServiceKey || bearerToken !== supabaseServiceKey) {
+      console.error('❌ Unauthorized callback: missing valid X-Callback-Signature or service_role key');
+      return logAndRespond('Unauthorized: missing valid signature or service_role key', 401, { success: false }, true);
+    }
+  }
+
   const { reference: tripayReference, merchant_ref: merchantRef, status: paymentStatus, payment_method: paymentMethod } = body;
   
   if (paymentStatus === 'PAID') {
@@ -280,6 +300,40 @@ async function processFulfillment(order: any) {
     } catch (e: any) { console.error('Saham Error:', e.message); }
   }
 
+  if (/aether/i.test(pName) || /aether_monthly/i.test(order.merchant_ref || '')) {
+    try {
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const { data: updatedAether, error: aetherUpdErr } = await supabase
+        .from('aether_monthly')
+        .update({
+          status: 'PAID',
+          paid_at: now.toISOString(),
+          expires_at: expiresAt.toISOString(),
+          tripay_reference: order.reference,
+          updated_at: now.toISOString()
+        })
+        .or(`tripay_reference.eq.${order.reference},merchant_ref.eq.${order.merchant_ref}`)
+        .select('id');
+
+      if (aetherUpdErr || !updatedAether || updatedAether.length === 0) {
+        await supabase.from('aether_monthly').insert({
+          name: order.name,
+          email: order.email?.trim().toLowerCase(),
+          phone: order.phone,
+          amount: order.amount || 2900000,
+          payment_method: order.payment_method || null,
+          merchant_ref: order.merchant_ref,
+          tripay_reference: order.reference,
+          status: 'PAID',
+          paid_at: now.toISOString(),
+          expires_at: expiresAt.toISOString()
+        });
+      }
+      console.log(`✅ Activated aether_monthly for ${order.email} until ${expiresAt.toISOString()}`);
+    } catch (e: any) { console.error('Aether Monthly Error:', e.message); }
+  }
+
   if (/webinar/i.test(pName)) {
     try {
       await supabase.from('user_webinar').insert({
@@ -291,18 +345,23 @@ async function processFulfillment(order: any) {
     } catch (e: any) { console.error('Webinar Error:', e.message); }
   }
 
-  // 3. Email Notification (isolated — failure does NOT block CAPI)
+  // 3. Email & WhatsApp Notification (isolated — failure does NOT block CAPI)
   try {
-    const isEbook = /program diet|ebook|feminine magnetism|webinar|raja ranjang|dark feminine|love magnet|saham/i.test(pName);
-    const functionToInvoke = isEbook ? 'send-ebooks-email' : 'send-payment-email';
+    const isAether = /aether/i.test(pName) || /aether_monthly/i.test(order.merchant_ref || '');
+    const isEbook = /program diet|ebook|dutchebook|rust reset|feminine magnetism|webinar|raja ranjang|dark feminine|love magnet|saham|introvert|quiet blueprint/i.test(pName);
+    const functionToInvoke = isAether
+      ? 'send-aether-notif'
+      : (isEbook ? 'send-ebooks-email' : 'send-payment-email');
     const qtyMatch = pName.match(/\(x(\d+)\)/);
     const parsedQty = qtyMatch ? parseInt(qtyMatch[1]) : 1;
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     await supabase.functions.invoke(functionToInvoke, {
       body: {
         userEmail: order.email, phone: order.phone, amount: order.amount, currency: 'IDR',
         reference: order.reference, subscriptionType: pName, paymentMethod: order.payment_method,
         status: 'payment_completed', userName: order.name, address: order.address,
-        quantity: parsedQty
+        quantity: parsedQty,
+        ...(isAether ? { expiresAt } : {})
       }
     });
   } catch (e: any) { console.error('Email Notify Error:', e.message); }
@@ -310,10 +369,11 @@ async function processFulfillment(order: any) {
   // 4. CAPI Notification (isolated — always runs regardless of email result)
   try {
     let pixelId = '3319324491540889'; // Default DarkFeminine
-    if (/fitfactor/i.test(pName)) pixelId = '1797660474333865';
+    if (/aether|introvert|quiet blueprint/i.test(pName)) pixelId = '1572796670108871';
+    else if (/fitfactor/i.test(pName)) pixelId = '1797660474333865';
     else if (/parfum/i.test(pName)) pixelId = '1315644686235886';
     else if (/hungry/i.test(pName)) pixelId = '952231486339176';
-    else if (/drelf/i.test(pName)) pixelId = '1749197952320359';
+    else if (/drelf|dutchebook|rust reset/i.test(pName)) pixelId = '1749197952320359';
     else if (/jewelry/i.test(pName)) pixelId = '874165095242407';
     else if (/rumah|apartemen|dreamhome/i.test(pName)) pixelId = '1572796670108871';
 
