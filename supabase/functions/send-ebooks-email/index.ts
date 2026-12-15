@@ -553,10 +553,7 @@ function getProductKey(productName: string): string {
   if (lower.includes('womenconsult') || lower.includes('women ai consultant') || lower.includes('women consultant')) return 'womenconsult';
   if (lower.includes('ro33 sesi') || lower.includes('ro33_sesi') || lower.includes('ro33 personal')) return 'ro33_sesi';
   if (lower.includes('introvert') || lower.includes('quiet blueprint') || lower.includes('nerve-audio') || lower.includes('setup-dfy') || lower.includes('private-circle')) {
-    if (lower.includes('nerve-audio') || lower.includes('3-audio') || lower.includes('audio') || lower.includes('setup-dfy') || lower.includes('done-for-you') || lower.includes('private-circle') || lower.includes('private circle')) {
-      return 'introvert_all_in_one';
-    }
-    return 'introvert_pdf_only';
+    return 'introvert_all_in_one';
   }
 
   return 'ebook_elvision';
